@@ -119,7 +119,16 @@ function transform(
             : s === segments.length - 1
             ? `(?:${requiredSeparator}|$)`
             : requiredSeparator
-        result += `(?:${wildcard}*?${currentSeparator})*?`
+        // The previous formulation `(?:${wildcard}*?${currentSeparator})*?`
+        // nested a lazy quantifier inside another lazy quantifier, which makes
+        // the engine try exponentially many ways to split the input on failure
+        // (catastrophic backtracking / ReDoS). The equivalents below use a
+        // single quantifier and match the exact same language in linear time:
+        //   - a trailing `**` matches any remaining characters;
+        //   - any other `**` matches zero or more whole segments, i.e. the
+        //     empty string or any run of characters ending in a separator.
+        result +=
+          s === segments.length - 1 ? `[^]*?` : `(?:[^]*?${separatorMatcher})?`
       }
       continue
     }
