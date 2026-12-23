@@ -1281,4 +1281,23 @@ export default function (t) {
     t.ok(wcmatch(['*', '*/*'], '/')('one/two'))
     t.notOk(wcmatch(['*', '*/*'], '/')('one/two/three'))
   })
+
+  t.test('Is not vulnerable to ReDoS from globstars', (t) => {
+    // A globstar used to compile to a nested lazy quantifier
+    // `(?:[^/\\]*?[/\\]+?)*?`, which backtracks catastrophically
+    // (exponentially) on non-matching input. These patterns use ordinary
+    // globstar syntax; a malicious sample must stay fast and correct.
+    const check = (pattern, sample, expected) => {
+      const isMatch = wcmatch(pattern)
+      const start = Date.now()
+      const result = isMatch(sample)
+      const elapsed = Date.now() - start
+      t.equal(result, expected)
+      t.ok(elapsed < 1000)
+    }
+    check('src/**/*.?s', 'src/' + '/'.repeat(5000), false)
+    check('**/*a', '/'.repeat(5000), false)
+    check('a/**/**/**/b', 'a/' + '/'.repeat(5000), false)
+    check('**/**/**/*.js', '/'.repeat(5000), false)
+  })
 }
